@@ -9,7 +9,7 @@
  async function actor(){
   const {data,error}=await _supabase.auth.getUser();if(error||!data?.user)throw Error('請先登入學校帳號。');
   const [{data:teachers,error:te},{data:admins,error:ae}]=await Promise.all([
-   _supabase.from('teachers').select('name,email,is_suspended,suspended_until'),_supabase.from('admins').select('email')
+   _supabase.from('teachers').select('name,email,is_suspended,suspended_from,suspended_until'),_supabase.from('admins').select('email')
   ]);if(te||ae)throw te||ae;
   const user=data.user,isAdmin=admins.some(a=>email(a.email)===email(user.email));
   const names=new Set(teachers.filter(t=>email(t.email)===email(user.email)).map(t=>t.name));
@@ -47,7 +47,7 @@
    if(!e.class||!e.subject||!e.room||!['basic','interactive'].includes(e.usage_type))throw Error('請填妥班別、科目、地點及用途。');
    const teacher=a.teachers.find(t=>t.name===e.teacher_name);
    if(!teacher||(!a.isAdmin&&!a.names.has(e.teacher_name)))throw Error('借用老師身份不符。');
-   if(!a.isAdmin&&teacher.is_suspended&&(!teacher.suspended_until||e.date<=teacher.suspended_until))throw Error(`${window.schoolDates.format(e.date)} 仍在該老師的停借期，整批未有提交。`);
+   if(!a.isAdmin&&window.bookingDateRules.isSuspendedOn(teacher,e.date))throw Error(`${window.schoolDates.format(e.date)} 仍在該老師的停借期，整批未有提交。`);
    if(seen.has(identity(e)))throw Error('清單包含重複日期及課節。');seen.add(identity(e));
   }
   const key='ipad-booking-request:'+a.user.id+':'+JSON.stringify(normalized);
@@ -160,6 +160,7 @@
    const quantity=Number(input);if(!Number.isSafeInteger(quantity)||quantity<=0||quantity>2147483647)throw Error('請輸入有效正整數。');
    window.bookingDateRules.assertCanEditQuantity(b,a.isAdmin);
    if(b.date>window.bookingDateRules.maxDate&&quantity>b.quantity)throw Error(window.bookingDateRules.message);
+   if(!a.isAdmin&&quantity>b.quantity&&window.bookingDateRules.isSuspendedOn(a.teachers.find(t=>t.name===b.teacher_name),b.date))throw Error('此日期在停借期間，不能增加借用數量。');
    if(b.status!=='waiting'){
     const [{data:resources,error:re},{data:adjusts,error:de},slot]=await Promise.all([
      _supabase.from('resources').select('name,total_qty'),_supabase.from('daily_adjustments').select('*').eq('date',b.date),readRange(b.date,b.date)

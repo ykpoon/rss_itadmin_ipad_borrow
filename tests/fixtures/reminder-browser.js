@@ -30,10 +30,11 @@
   window.reminderTestReads = 0;
   window.reminderTestInserts = [];
   function from(table) {
-    let filters = [], offset = 0, end = Infinity, dateFilter = '', inserted;
+    let filters = [], offset = 0, end = Infinity, dateFilter = '', inserted, updates;
     const q = {
       select() { return q; }, order() { return q; },
       insert(rows) { inserted = rows; return q; },
+      update(values) { updates = values; return q; },
       eq(k, v) { if(k === 'date') dateFilter = v; filters.push(b => b[k] === v); return q; },
       ilike(k, v) { filters.push(b => String(b[k]).toLowerCase() === v.toLowerCase()); return q; },
       gte(k, v) { filters.push(b => b[k] >= v); return q; },
@@ -43,6 +44,7 @@
       then(resolve, reject) {
         window.reminderTestReads++;
         if (inserted) { db[table].push(...structuredClone(inserted)); reminderTestInserts.push(structuredClone(inserted)); }
+        if (updates) db[table].filter(b=>filters.every(f=>f(b))).forEach(b=>Object.assign(b,updates));
         const result = { data: structuredClone(inserted || db[table].filter(b => filters.every(f => f(b))).slice(offset, end + 1)), error: null };
         if (table === 'bookings' && window.listTestFailBookings) result.error = { message: '測試載入失敗' };
         const delay = table === 'bookings' ? window.listTestDelayByDate?.[dateFilter] || 0 : 0;

@@ -254,7 +254,7 @@ async function loadTeachers() {
     try {
       const { data, error } = await _supabase
         .from('teachers')
-        .select('name, email, is_suspended, suspended_until, missed_count');
+        .select('name, email, is_suspended, suspended_from, suspended_until, missed_count');
 
       if (!error && data && data.length > 0) {
         // 姓名按 A-Z 字母或拼音順序進行排序
@@ -297,19 +297,10 @@ async function loadTeachers() {
         const option = document.createElement('option');
         option.value = teacher.name;
 
-        let currentlySuspended = false;
-        if (teacher.is_suspended) {
-          if (teacher.suspended_until) {
-            if (queryDateStr <= teacher.suspended_until) {
-              currentlySuspended = true;
-            }
-          } else {
-            currentlySuspended = true;
-          }
-        }
+        const currentlySuspended = window.bookingDateRules.isSuspendedOn(teacher,queryDateStr);
 
         if (currentlySuspended) {
-          const until = teacher.suspended_until ? `至 ${teacher.suspended_until}` : '無限期';
+          const until = teacher.suspended_until ? `至 ${window.schoolDates.format(teacher.suspended_until)}` : '無限期';
           option.textContent = `⛔ ${teacher.name} (暫停借用中 - ${until})`;
           option.classList.add('text-rose-500');
         } else {
@@ -328,23 +319,14 @@ async function loadTeachers() {
       const matchedTeacher = teachersList.find(t => t.email && t.email.trim().toLowerCase() === currentUser.email.trim().toLowerCase());
       
       if (matchedTeacher) {
-        let currentlySuspended = false;
-        if (matchedTeacher.is_suspended) {
-          if (matchedTeacher.suspended_until) {
-            if (queryDateStr <= matchedTeacher.suspended_until) {
-              currentlySuspended = true;
-            }
-          } else {
-            currentlySuspended = true;
-          }
-        }
+        const currentlySuspended = window.bookingDateRules.isSuspendedOn(matchedTeacher,queryDateStr);
         
         const option = document.createElement('option');
         option.value = matchedTeacher.name;
         option.selected = true;
         
         if (currentlySuspended) {
-          const until = matchedTeacher.suspended_until ? `至 ${matchedTeacher.suspended_until}` : '無限期';
+          const until = matchedTeacher.suspended_until ? `至 ${window.schoolDates.format(matchedTeacher.suspended_until)}` : '無限期';
           option.textContent = `⛔ ${matchedTeacher.name} (暫停借用中)`;
           option.classList.add('text-rose-500');
           select.appendChild(option);

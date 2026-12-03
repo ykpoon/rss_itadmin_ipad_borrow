@@ -10,6 +10,14 @@
  const latestMonth=()=>{const [year,month]=lastDate().split('-').map(Number);return new Date(year,month-1,1)};
  function clampMonth(date){const month=new Date(date.getFullYear(),date.getMonth(),1);return month>latestMonth()?latestMonth():month}
  function assertBookable(date){if(date>lastDate())throw Error(message)}
+ function isSuspendedOn(teacher,date){
+  return Boolean(teacher?.is_suspended&&date&&(!teacher.suspended_from||date>=teacher.suspended_from)&&(!teacher.suspended_until||date<=teacher.suspended_until));
+ }
+ function suspensionStatus(teacher,date=today()){
+  if(isSuspendedOn(teacher,date))return '暫停借用中';
+  if(teacher.is_suspended&&teacher.suspended_from>date)return '已排定停借';
+  return '正常';
+ }
  function canCancel(booking,isAdmin=false){return isAdmin||(booking.date>today()&&['pending','waiting'].includes(booking.status))}
  function canEditQuantity(booking,isAdmin=false){return ['pending','waiting'].includes(booking.status)&&(isAdmin||booking.date>today())}
  function assertCanEditQuantity(booking,isAdmin=false){if(!canEditQuantity(booking,isAdmin))throw Error('已過修改及取消期限，請聯絡管理員。')}
@@ -21,7 +29,7 @@
   const selected=document.getElementById('selectDate');const next=document.getElementById('dashboard-next-day');if(next&&selected)next.disabled=selected.value>=max;
   const monthNext=document.getElementById('calendar-next-month');if(monthNext&&typeof calendarDate!=='undefined')monthNext.disabled=calendarDate>=latestMonth();
  }
- window.bookingDateRules=Object.freeze({get maxDate(){return lastDate()},message,today,openingDate,clampDate,latestMonth,clampMonth,assertBookable,canCancel,assertCanCancel,canEditQuantity,assertCanEditQuantity,updateBounds});
+ window.bookingDateRules=Object.freeze({get maxDate(){return lastDate()},message,today,tomorrow:()=>addDays(today(),1),isSuspendedOn,suspensionStatus,openingDate,clampDate,latestMonth,clampMonth,assertBookable,canCancel,assertCanCancel,canEditQuantity,assertCanEditQuantity,updateBounds});
  document.addEventListener('DOMContentLoaded',()=>{
   updateBounds();let previousDay=today();
   const refreshDay=()=>{const day=today();if(day!==previousDay){previousDay=day;updateBounds();if(typeof renderTable==='function')renderTable();if(typeof renderCalendar==='function')renderCalendar();window.dispatchEvent(new Event('ipad:school-day-changed'))}};

@@ -3,6 +3,12 @@
  const td=(row,text)=>{const cell=document.createElement('td');cell.className='py-3 px-3';cell.textContent=text??'—';row.append(cell);return cell};
  const button=(cell,label,fn,title)=>{const b=document.createElement('button');b.type='button';b.className='booking-action'+(['取消','刪除'].includes(label)?' booking-action--cancel':label==='欠取'?' booking-action--warning':'');b.textContent=label;b.title=title||label;b.addEventListener('click',fn);cell.append(b);return b};
  const statusLabels={pending:'待取機',borrowed:'已取機',returned:'已歸還',missed:'欠取機',waiting:'候補中'};
+ const usageLabel=usage=>usage==='basic'?'基礎上網／線上功課（普通機）':usage==='interactive'?'互動教學／多媒體（優先配高性能機）':'用途未註明';
+ const suspensionDates=t=>{
+  if(!t.is_suspended)return '—';
+  const from=window.schoolDates.format(t.suspended_from),until=window.schoolDates.format(t.suspended_until)||'無限期';
+  return from?`${from} 至 ${until}`:until;
+ };
  const success=(cell,promoted,elapsed=4000)=>{const b=document.createElement('span');b.className='booking-success'+(promoted?' booking-success--promoted':'')+(elapsed<3300?' booking-success-animate':'');const icon=document.createElement('span');icon.className='booking-success-icon';icon.textContent='✓';icon.setAttribute('aria-hidden','true');if(elapsed<3300){b.style.animationDelay=`-${elapsed/1000}s`;icon.style.animationDelay=`-${elapsed/1000}s`}b.append(icon,document.createTextNode(promoted?'候補成功':'借用成功'));cell.append(b)};
  const badge=(cell)=>success(cell,true,0);
  const lastStates=new Map(),highlightSeen=new Map();let renderAccount=null;
@@ -66,11 +72,13 @@
   renderFrontTeachersTable=()=>{
    const body=document.getElementById('frontTeachersTableBody');if(!body)return;body.replaceChildren();
    if(!currentUser){const row=document.createElement('tr');const cell=td(row,'請先登入後查看教師名單。');cell.colSpan=4;body.append(row);return}
-   const badge=document.getElementById('frontSuspendedCount');if(badge)badge.textContent=`${teachersList.filter(t=>t.is_suspended).length} 位停借中`;
-   for(const t of [...teachersList].sort((a,b)=>Number(b.is_suspended)-Number(a.is_suspended)||b.missed_count-a.missed_count)){
-    const row=document.createElement('tr');td(row,t.name);td(row,`${t.missed_count||0} 次`);td(row,t.is_suspended?'暫停借用中':'正常');td(row,window.schoolDates.format(t.suspended_until)||'—');body.append(row);
+   const schoolDay=window.bookingDateRules.today(),active=t=>window.bookingDateRules.isSuspendedOn(t,schoolDay);
+   const badge=document.getElementById('frontSuspendedCount');if(badge)badge.textContent=`${teachersList.filter(active).length} 位停借中`;
+   for(const t of [...teachersList].sort((a,b)=>Number(active(b))-Number(active(a))||b.missed_count-a.missed_count)){
+    const row=document.createElement('tr');td(row,t.name);td(row,`${t.missed_count||0} 次`);td(row,window.bookingDateRules.suspensionStatus(t,schoolDay));td(row,suspensionDates(t));body.append(row);
    }
   };
+  window.addEventListener('ipad:school-day-changed',renderFrontTeachersTable);
  }
  if(document.getElementById('adminBookingsTable')){
   let adminRows=[],adminLoadVersion=0,adminLoading=false,adminError=null;
@@ -78,7 +86,7 @@
   const normalized=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
   const matchesSearch=(item,terms)=>{
    const machine=item.usage_type==='basic'?'普通機':item.usage_type==='interactive'?'較高性能機 性能較好':'';
-   const text=[item.teacher_name,LESSON_NAMES[item.lesson],`第${item.lesson}節`,item.device_type,item.device_type==='Mobile'?'手機':'',item.quantity,item.class,item.subject,item.room,item.user_email,item.remarks,item.usage_type,machine,statusLabels[item.status],item.status==='borrowed'?'借出中 已借出':''].map(normalized).join('\n');
+   const text=[item.teacher_name,LESSON_NAMES[item.lesson],`第${item.lesson}節`,item.device_type,item.device_type==='Mobile'?'手機':'',item.quantity,item.class,item.subject,item.room,item.user_email,item.remarks,item.usage_type,usageLabel(item.usage_type),machine,statusLabels[item.status],item.status==='borrowed'?'借出中 已借出':''].map(normalized).join('\n');
    return terms.every(term=>{const lesson=term.match(/^(?:第)?([1-7])節$/);return lesson?Number(item.lesson)===Number(lesson[1]):text.includes(term)});
   };
   const renderAdminBookings=()=>{
@@ -89,7 +97,9 @@
    const count=document.getElementById('adminSearchCount');if(count)count.textContent=adminLoading?'正在載入…':adminError?'未能載入記錄。':`顯示 ${list.length} 筆／當日共 ${adminRows.length} 筆`;
    if(adminLoading||adminError||!list.length){const row=document.createElement('tr');const message=adminLoading?'正在載入…':adminError?'未能載入：'+adminError:adminRows.length?'沒有符合搜尋條件的記錄。':'當日沒有借用記錄。';const cell=td(row,message);cell.colSpan=8;body.append(row);return}
    for(const item of list){const row=document.createElement('tr');row.dataset.bookingId=item.id;
-    td(row,LESSON_NAMES[item.lesson]);td(row,item.teacher_name);td(row,`${item.device_type} × ${item.quantity}`);
+    td(row,LESSON_NAMES[item.lesson]);td(row,item.teacher_name);
+    const equipment=td(row,`${item.device_type} × ${item.quantity}`),usage=document.createElement('span');
+    usage.className='booking-secondary';usage.textContent=usageLabel(item.usage_type);equipment.append(usage);
     td(row,`${item.class} · ${item.subject} (${item.room})`);td(row,item.user_email);td(row,String(item.remarks||'').replace('[候補成功]','').replace('[候補]','').trim()||'—');const status=td(row,statusLabels[item.status]||item.status);
     if(String(item.remarks||'').includes('[候補成功]'))badge(status,'🎉 候補成功');
     const actions=td(row,'');if(['pending','waiting'].includes(item.status))button(actions,'已取',()=>window.updateBookingStatus(item.id,'borrowed'));
@@ -113,10 +123,12 @@
    const {data,error}=await _supabase.from('teachers').select('*');
    const body=document.getElementById('adminTeachersTable');body.replaceChildren();
    if(error)return;
-   document.getElementById('suspendedCount').textContent=`${data.filter(t=>t.is_suspended).length} 位停借中`;
+   const schoolDay=window.bookingDateRules.today();
+   document.getElementById('suspendedCount').textContent=`${data.filter(t=>window.bookingDateRules.isSuspendedOn(t,schoolDay)).length} 位停借中`;
    for(const t of data.sort((a,b)=>a.name.localeCompare(b.name))){const row=document.createElement('tr');
-    td(row,`${t.name}\n${t.email||'未設定電郵'}`);td(row,`${t.missed_count||0} 次`);td(row,t.is_suspended?'暫停借用中':'正常');td(row,window.schoolDates.format(t.suspended_until)||'—');
-    const actions=td(row,'');button(actions,t.is_suspended?'解除停借':'設為停借',()=>t.is_suspended?window.toggleTeacherSuspend(t.name,false):window.promptSuspend(t.name));
+    const status=window.bookingDateRules.suspensionStatus(t,schoolDay),canLift=status!=='正常';
+    td(row,`${t.name}\n${t.email||'未設定電郵'}`);td(row,`${t.missed_count||0} 次`);td(row,status);td(row,suspensionDates(t));
+    const actions=td(row,'');button(actions,canLift?'解除停借':'設為停借',()=>canLift?window.toggleTeacherSuspend(t.name,false):window.promptSuspend(t.name));
     button(actions,'清零',()=>window.resetMissedCount(t.name));body.append(row);
    }
   };window.loadAdminTeachers=loadAdminTeachers;

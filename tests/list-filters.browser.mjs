@@ -64,7 +64,11 @@ try{
 
  await admin.goto(origin+'/admin.html');await admin.addStyleTag({content:'.hidden{display:none!important}'});await admin.waitForFunction(()=>document.querySelectorAll('#adminBookingsTable tr[data-booking-id]').length===42);
  const search=admin.locator('#adminBookingSearch'),rows=admin.locator('#adminBookingsTable tr[data-booking-id]');
+ assert.match(await rows.filter({hasText:'iPad × 10'}).first().innerText(),/互動教學／多媒體/);
+ assert.match(await rows.filter({hasText:'Mobile × 11'}).first().innerText(),/基礎上網／線上功課/);
  const reads=await admin.evaluate(()=>reminderTestReads);
+ await search.fill('互動教學');assert.equal(await rows.count(),21);
+ await search.fill('基礎上網');assert.equal(await rows.count(),21);
  await search.fill('陳家明 第 3 節');assert.equal(await rows.count(),2);assert.match(await admin.locator('#adminSearchCount').innerText(),/2 筆.*42 筆/);assert.equal(await admin.locator('#countPending').innerText(),'1');assert.equal(await admin.locator('#countBorrowed').innerText(),'1');
  await search.fill('CHAN KA MING');assert.equal(await rows.count(),14);
  await search.fill('手機 第1節');assert.equal(await rows.count(),3);
@@ -76,6 +80,24 @@ try{
  await admin.click('#adminBookingSearchClear');assert.equal(await rows.count(),42);
  await admin.setViewportSize({width:390,height:844});const field=await search.boundingBox();assert.ok(field.x>=0&&field.x+field.width<=390);await admin.setViewportSize({width:1024,height:1366});
  pass('Admin search supports Chinese/English teacher names, lesson phrases, combined terms, fields/status, counts and safe empty results without extra API requests');
+
+ await admin.evaluate(()=>switchTab('tab-teachers'));
+ const teacher=admin.locator('#adminTeachersTable tr').filter({hasText:'陳家明'});
+ admin.once('dialog',d=>d.dismiss());await teacher.getByRole('button',{name:'設為停借'}).click();assert.match(await teacher.innerText(),/正常/);
+ admin.once('dialog',d=>d.accept('2026-11-05'));await teacher.getByRole('button',{name:'設為停借'}).click();
+ await teacher.getByRole('button',{name:'解除停借'}).waitFor();
+ assert.match(await teacher.innerText(),/已排定停借/);assert.match(await teacher.innerText(),/04\/11\/2026 至 05\/11\/2026/);
+ assert.equal(await admin.locator('#suspendedCount').innerText(),'0 位停借中');
+ await teacher.getByRole('button',{name:'解除停借'}).click();await teacher.getByRole('button',{name:'設為停借'}).waitFor();
+ await admin.evaluate(()=>switchTab('tab-bookings'));
+ await front.evaluate(()=>{
+   Object.assign(reminderTestDB.teachers[0],{is_suspended:true,suspended_from:'2026-11-04',suspended_until:'2026-11-05'});
+   teachersList=[];return loadTeachers();
+ });
+ assert.ok(await front.locator('#submitBtn').isEnabled());
+ await front.evaluate(()=>{document.getElementById('selectDate').value='2026-11-04';return loadTeachers()});
+ assert.ok(await front.locator('#submitBtn').isDisabled());
+ pass('Manual suspension begins tomorrow, shows scheduled dates, and blocks only the selected date in the suspension window');
 
  await search.fill('陳家明 第1節');
  await admin.evaluate(()=>{window.listTestActions=[];window.updateBookingStatus=async(id,status)=>{listTestActions.push({id,status});reminderTestDB.bookings.find(b=>b.id===id).status=status;await loadAdminBookings()}});

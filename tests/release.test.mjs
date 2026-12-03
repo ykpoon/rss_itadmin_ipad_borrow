@@ -104,6 +104,16 @@ test('admin cannot manually pick up a waiting reservation without sufficient sto
 });
 
 function fixClock(h,instant){h.context.Date=class extends Date{constructor(...args){super(...(args.length?args:[instant]))}}}
+test('future suspension keeps today and after-period bookings available; a blocked batch remains atomic',async()=>{
+ const h=harness();fixClock(h,'2026-12-03T05:00:00Z');
+ Object.assign(h.db.teachers[0],{is_suspended:true,suspended_from:'2026-12-04',suspended_until:'2026-12-07'});
+ assert.equal(h.context.bookingDateRules.suspensionStatus(h.db.teachers[0]),'已排定停借');
+ await h.api.submitEntries([entry({date:'2026-12-03'}),entry({date:'2026-12-08'})]);
+ await assert.rejects(()=>h.api.submitEntries([entry({date:'2026-12-03',lesson:4}),entry({date:'2026-12-04'})]),/停借期/);
+ assert.equal(h.writes.length,1);
+ fixClock(h,'2026-12-03T16:00:00Z');assert.equal(h.context.bookingDateRules.suspensionStatus(h.db.teachers[0]),'暫停借用中');
+ fixClock(h,'2026-12-07T16:00:00Z');assert.equal(h.context.bookingDateRules.suspensionStatus(h.db.teachers[0]),'正常');
+});
 test('14-day limit opens on the Hong Kong date, keeps December open and rejects an early batch atomically',async()=>{
  const h=harness();h.db.resources[0].total_qty=150;
  fixClock(h,'2026-12-17T15:59:59Z');

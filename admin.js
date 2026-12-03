@@ -38,8 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function getTodayString() {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return window.bookingDateRules.today();
 }
 
 // ================= 2. 權限驗證邏輯 =================
@@ -236,22 +235,6 @@ async function updateBookingStatus(bookingId, status) {
   loadAdminBookings();
 }
 
-function getSuspendedUntilDate(startDate = new Date()) {
-  let d = new Date(startDate);
-  let workingDaysCount = 0;
-  while (workingDaysCount < 2) {
-    d.setDate(d.getDate() + 1);
-    let day = d.getDay();
-    if (day !== 0 && day !== 6) {
-      workingDaysCount++;
-    }
-  }
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const dVal = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dVal}`;
-}
-
 async function deleteBookingWithPromotion(booking) {
   const { error } = await _supabase.rpc('ipad_cancel_booking_before_day_v1', { p_booking_id: booking.id });
   if (error) throw error;
@@ -260,72 +243,16 @@ async function deleteBookingWithPromotion(booking) {
 async function markAsMissed(bookingId, teacherName) {
   if (!confirm(`確定要將 ${teacherName} 的此筆記錄標記為「欠取機」嗎？\n系統將自動為該老師累加 1 次欠取次數！`)) return;
 
-  try {
-    const {data: currentBooking,error: bookingError}=await _supabase.from('bookings').select('*').eq('id',bookingId).single();
-    if(bookingError||!currentBooking)throw bookingError||Error('預約不存在。');
-    if(!['pending','borrowed'].includes(currentBooking.status))throw Error('此預約已處理。');
-    const {data: marked,error: markError}=await _supabase.from('bookings').update({status:'missed'}).eq('id',bookingId).eq('status',currentBooking.status).select('id');
-    if(markError)throw markError;if(!marked.length)throw Error('記錄已變更，沒有重複增加欠取次數。');
-
-    const { data: teacher } = await _supabase.from('teachers').select('missed_count').eq('name', teacherName).single();
-
-    if (teacher) {
-      const newCount = (teacher.missed_count || 0) + 1;
-      const autoSuspend = newCount >= 2;
-      let suspendedUntilDate = null;
-      let deletedNames = [];
-
-      if (autoSuspend) {
-        suspendedUntilDate = getSuspendedUntilDate(new Date());
-
-        const todayStr = getTodayString();
-        const { data: suspendedPeriodBookings } = await _supabase
-          .from('bookings')
-          .select('*')
-          .eq('teacher_name', teacherName)
-          .in('status', ['pending','waiting'])
-          .order('status', {ascending:false})
-          .gte('date', todayStr)
-          .lte('date', suspendedUntilDate)
-          .order('date', { ascending: true })
-          .order('lesson', { ascending: true });
-
-        if (suspendedPeriodBookings && suspendedPeriodBookings.length > 0) {
-          for (let fb of suspendedPeriodBookings) {
-            await deleteBookingWithPromotion(fb);
-            deletedNames.push(`${window.schoolDates.format(fb.date)} (${LESSON_NAMES[fb.lesson]} - ${fb.device_type} x ${fb.quantity}部)`);
-          }
-        }
-      }
-
-      await _supabase
-        .from('teachers')
-        .update({ 
-          missed_count: newCount, 
-          is_suspended: autoSuspend, 
-          suspended_until: suspendedUntilDate 
-        })
-        .eq('name', teacherName);
-
-      let baseMsg = `已成功將 ${teacherName} 老師標記為欠取！累計次數更新為 ${newCount} 次。`;
-      if (autoSuspend) {
-        baseMsg += `\n\n⚠️ 該老師已累計欠取 2 次，系統已自動暫停其借用權限 2 個工作天（停借至 ${window.schoolDates.format(suspendedUntilDate)}，即下個工作天方可借用）！`;
-        if (deletedNames.length > 0) {
-          baseMsg += `\n\n已自動強制取消該老師在「停借期間內」的以下 ${deletedNames.length} 筆預約，並已將釋出庫存自動遞補給候補老師：\n- ` + deletedNames.join('\n- ');
-        } else {
-          baseMsg += `\n\n（該老師在停借期間內目前暫無任何預約記錄可供扣減）`;
-        }
-      }
-      alert(baseMsg);
-    }
-
-    loadAdminBookings();
-    loadAdminTeachers();
-
-  } catch (err) {
-    console.error("標記欠取及自動扣減未來預約出錯:", err);
-    alert('標記失敗，請稍後再試。');
+  const {data,error}=await _supabase.rpc('ipad_mark_missed_and_suspend_v1',{p_booking_id:bookingId});
+  if(error)throw error;
+  let message=`已標記為欠取機，累計 ${data.missed_count} 次。`;
+  if(data.auto_from){
+    message+=`\n自動停借：${window.schoolDates.format(data.auto_from)} 至 ${window.schoolDates.format(data.auto_until)}（兩個工作天）。處理當日的其他預約保留。`;
+    if(data.cancelled_count)message+=`\n停借期內已取消 ${data.cancelled_count} 筆待取／候補預約；已按原有規則處理候補遞補。`;
   }
+  alert(message);
+  loadAdminBookings();
+  loadAdminTeachers();
 }
 
 async function deleteBookingAdmin(id) {
@@ -397,13 +324,26 @@ async function loadAdminTeachers() {
 }
 
 async function toggleTeacherSuspend(teacherName, isSuspended, untilDate = null) {
-  await _supabase.from('teachers').update({ is_suspended: isSuspended, suspended_until: untilDate }).eq('name', teacherName);
-  loadAdminTeachers();
+  const {error}=await _supabase.from('teachers').update({
+    is_suspended:isSuspended, suspended_from:isSuspended?window.bookingDateRules.tomorrow():null,
+    suspended_until:isSuspended?untilDate:null
+  }).eq('name',teacherName);
+  if(error)throw error;
+  await loadAdminTeachers();
 }
 
 function promptSuspend(teacherName) {
-  const untilDate = prompt(`請輸入 ${teacherName} 的停借截止日期 (格式: YYYY-MM-DD)：`, '');
-  toggleTeacherSuspend(teacherName, true, untilDate || null);
+  const from=window.bookingDateRules.tomorrow();
+  const value=prompt(`${teacherName} 的手動停借由 ${window.schoolDates.format(from)} 起生效。請輸入截止日期（YYYY-MM-DD）；留空表示無限期。`,'');
+  if(value===null)return;
+  const until=value.trim();
+  if(until){
+    const date=new Date(until+'T00:00:00Z');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(until)||!Number.isFinite(+date)||date.toISOString().slice(0,10)!==until||until<from){
+      alert('請輸入有效的截止日期，並且不早於停借開始日。');return;
+    }
+  }
+  return window.toggleTeacherSuspend(teacherName,true,until||null);
 }
 
 async function resetMissedCount(teacherName) {

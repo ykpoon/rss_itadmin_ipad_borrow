@@ -62,6 +62,28 @@ try{
  await front.click('#personal-reset');assert.equal(await front.locator('#personal-range').inputValue(),'week');assert.equal(await front.locator('#personal-rows tr[data-booking-id="future"]').count(),0);
  pass('Personal summary defaults and resets to this week; all dates remain available');
 
+ await front.evaluate(()=>{
+  const waiting={...reminderTestDB.bookings[0],lesson:2,quantity:10,status:'waiting',remarks:'[候補]'};
+  reminderTestDB.bookings.push({...waiting,id:'queue-b',class:'2B'},{...waiting,id:'queue-a',class:'2A'});
+  window.waitlistNotices=[];window.bookingFeedback.show=notice=>waitlistNotices.push(notice);
+  return fetchAndRender();
+ });
+ const waiting=front.locator('#bookingsTableBody tr[data-booking-id="queue-a"]');
+ assert.match(await waiting.innerText(),/候補順位 1/);
+ await front.selectOption('#dailyLessonFilter','3');
+ await front.evaluate(()=>{
+  const row=reminderTestDB.bookings.find(b=>b.id==='queue-a');row.quantity=6;
+  reminderTestDB.bookings.push({...row,id:'partial-allocation',status:'pending',quantity:4,remarks:'[候補成功]'});
+  return fetchAndRender();
+ });
+ const notices=await front.evaluate(()=>waitlistNotices);
+ assert.equal(notices.length,1);assert.match(notices[0].message,/第 2 節 iPad 4 部已成功補上/);
+ await front.selectOption('#dailyLessonFilter','2');
+ assert.match(await waiting.innerText(),/候補順位 1/);
+ assert.match(await front.locator('#bookingsTableBody tr[data-booking-id="partial-allocation"]').innerText(),/候補成功/);
+ assert.equal(await front.evaluate(()=>waitlistNotices.length),1);
+ pass('Tied waiters keep their order after a partial allocation, which is announced even with another lesson selected');
+
  await admin.goto(origin+'/admin.html');await admin.addStyleTag({content:'.hidden{display:none!important}'});await admin.waitForFunction(()=>document.querySelectorAll('#adminBookingsTable tr[data-booking-id]').length===42);
  const search=admin.locator('#adminBookingSearch'),rows=admin.locator('#adminBookingsTable tr[data-booking-id]');
  assert.match(await rows.filter({hasText:'iPad × 10'}).first().innerText(),/互動教學／多媒體/);

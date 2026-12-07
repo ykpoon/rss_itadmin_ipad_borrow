@@ -11,6 +11,7 @@
  };
  const success=(cell,promoted,elapsed=4000)=>{const b=document.createElement('span');b.className='booking-success'+(promoted?' booking-success--promoted':'')+(elapsed<3300?' booking-success-animate':'');const icon=document.createElement('span');icon.className='booking-success-icon';icon.textContent='✓';icon.setAttribute('aria-hidden','true');if(elapsed<3300){b.style.animationDelay=`-${elapsed/1000}s`;icon.style.animationDelay=`-${elapsed/1000}s`}b.append(icon,document.createTextNode(promoted?'候補成功':'借用成功'));cell.append(b)};
  const badge=(cell)=>success(cell,true,0);
+ const waitlistKey=b=>JSON.stringify([b.date,b.lesson,b.device_type,b.teacher_name,b.class,b.created_at]);
  const lastStates=new Map(),highlightSeen=new Map();let renderAccount=null;
  if(document.getElementById('bookingsTableBody')){
   let fitFrame=0;
@@ -38,12 +39,14 @@
    document.getElementById('recordCount').textContent=lesson==='all'?`共 ${list.length} 筆記錄`:`顯示 ${visible.length} 筆／全日共 ${list.length} 筆`;
    empty.classList.toggle('hidden',visible.length>0);empty.textContent=currentUser?(lesson==='all'?'本日暫無借用記錄':'本日此課節暫無借用記錄'):'請先登入學校帳號，以查看借用清單。';
    const ownNames=new Set(teachersList.filter(t=>(t.email||'').trim().toLowerCase()===(currentUser?.email||'').trim().toLowerCase()).map(t=>t.name));
-   list.sort((a,b)=>(a.status==='waiting')-(b.status==='waiting')||a.lesson-b.lesson||String(a.created_at).localeCompare(String(b.created_at)));
+   list.sort((a,b)=>(a.status==='waiting')-(b.status==='waiting')||a.lesson-b.lesson||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
    const account=currentUser?.id||currentUser?.email||null;if(account!==renderAccount){lastStates.clear();highlightSeen.clear();renderAccount=account}
+   const previousWaiters=new Set(list.filter(b=>b.status==='waiting'&&lastStates.get(b.id)==='waiting').map(waitlistKey));
    const ranks=new Map(),promotions=[];for(const item of list){
     const promoted=String(item.remarks||'').includes('[候補成功]');
-    // Track every lesson so filtering does not suppress a teacher's promotion notice.
-    if(promoted&&item.status==='pending'&&lastStates.get(item.id)==='waiting'&&(isCurrentUserAdmin||ownNames.has(item.teacher_name)))promotions.push(item);
+    // Partial promotions create a confirmed row while the original keeps its queue position.
+    const previousStatus=lastStates.get(item.id);
+    if(promoted&&item.status==='pending'&&(previousStatus==='waiting'||(!previousStatus&&previousWaiters.has(waitlistKey(item))))&&(isCurrentUserAdmin||ownNames.has(item.teacher_name)))promotions.push(item);
     lastStates.set(item.id,item.status);
     if(lesson!=='all'&&Number(item.lesson)!==Number(lesson))continue;
     const row=document.createElement('tr');row.dataset.bookingId=item.id;row.className=promoted&&item.status==='pending'?'booking-row--promoted':'';

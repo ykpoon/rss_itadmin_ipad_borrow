@@ -161,7 +161,7 @@
    window.bookingDateRules.assertCanEditQuantity(b,a.isAdmin);
    if(b.date>window.bookingDateRules.maxDate&&quantity>b.quantity)throw Error(window.bookingDateRules.message);
    if(!a.isAdmin&&quantity>b.quantity&&window.bookingDateRules.isSuspendedOn(a.teachers.find(t=>t.name===b.teacher_name),b.date))throw Error('此日期在停借期間，不能增加借用數量。');
-   if(b.status!=='waiting'){
+   if(b.status!=='waiting'&&quantity>b.quantity){
     const [{data:resources,error:re},{data:adjusts,error:de},slot]=await Promise.all([
      _supabase.from('resources').select('name,total_qty'),_supabase.from('daily_adjustments').select('*').eq('date',b.date),readRange(b.date,b.date)
     ]);if(re||de)throw re||de;

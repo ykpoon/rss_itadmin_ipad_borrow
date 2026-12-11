@@ -156,6 +156,7 @@
         <i class="fa-solid fa-calendar text-teal-500"></i> 當月借用月曆
       </button>
       <button onclick="switchFrontTab('personal-section')" id="tabBtn-personal" class="tab-btn pb-3 px-1 text-base font-bold flex items-center gap-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700 transition"><i class="fa-solid fa-list-check text-teal-500"></i> 我的借用總表</button>
+      <button onclick="switchFrontTab('messages-section')" id="tabBtn-messages" class="tab-btn pb-3 px-1 text-base font-bold flex items-center gap-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700 transition"><i class="fa-regular fa-comments text-teal-500" aria-hidden="true"></i> 留言給管理員</button>
       <button onclick="switchFrontTab('teachers-section')" id="tabBtn-teachers" class="tab-btn pb-3 px-1 text-base font-bold flex items-center gap-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700 transition">
         <i class="fa-solid fa-user-shield text-teal-500"></i> 教師停借名單
       </button>
@@ -495,6 +496,39 @@
         </div>
       </div>
     </div>
+    <section id="messages-section" class="tab-section-content hidden message-board" aria-labelledby="message-heading">
+      <div class="tech-card message-panel">
+        <h2 id="message-heading"><i class="fa-regular fa-comments" aria-hidden="true"></i> 留言給管理員</h2>
+        <p class="message-hint">借用安排、設備問題或建議，都可以喺度留言。內容只會畀你同管理員睇到。</p>
+        <div id="message-sign-in" class="message-sign-in">
+          <p>請先用已登記嘅學校 Google 帳戶登入。</p>
+          <button type="button" class="message-button message-primary" onclick="loginWithGoogle()">Google 登入</button>
+        </div>
+        <form id="message-compose" class="message-form hidden">
+          <label for="message-subject">主旨</label>
+          <input id="message-subject" name="subject" required maxlength="80" placeholder="例如：下星期第 3 節借用安排">
+          <label for="message-body">留言內容</label>
+          <textarea id="message-body" name="body" required maxlength="2000" rows="5" placeholder="如有關借用，可以寫埋日期、課節同班別。"></textarea>
+          <div class="message-form-actions">
+            <button id="message-send" class="message-button message-primary" type="submit">送出留言</button>
+            <p id="message-submit-status" class="message-result" role="status"></p>
+          </div>
+        </form>
+      </div>
+      <div id="message-history" class="tech-card message-panel hidden">
+        <div class="message-heading-row">
+          <h3>我送出嘅留言</h3>
+          <button type="button" class="message-button" data-message-refresh>重新整理</button>
+        </div>
+        <p class="message-result" data-message-status role="status"></p>
+        <ul class="message-list" data-message-list aria-label="我送出嘅留言"></ul>
+        <nav class="message-pager hidden" data-message-pager aria-label="留言頁數">
+          <button type="button" class="message-button" data-message-previous>上一頁</button>
+          <span data-message-page></span>
+          <button type="button" class="message-button" data-message-next>下一頁</button>
+        </nav>
+      </div>
+    </section>
   </main>
 
   <footer class="bg-white/40 border-t border-slate-100 py-5 text-center text-xs text-slate-400">
@@ -516,5 +550,6 @@
   <script src="booking-enhancements.js"></script>
   <script src="safe-render.js"></script>
   <script src="personal-summary.js"></script>
+  <script src="teacher-messages.js"></script>
 </body>
 </html>

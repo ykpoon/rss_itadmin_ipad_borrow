@@ -119,7 +119,7 @@
   <main id="adminMainContent" class="hidden max-w-7xl mx-auto px-6 py-8 flex-1 w-full space-y-8">
 
     <!-- 標籤頁切換 Tab -->
-    <div class="flex border-b border-slate-200 space-x-6">
+    <div class="flex border-b border-slate-200 space-x-6 overflow-x-auto whitespace-nowrap">
       <button onclick="switchTab('tab-bookings')" id="tabBtn-bookings" class="tab-btn pb-3 px-1 text-base font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-700 flex items-center gap-2 transition">
         <i class="fa-solid fa-list-check text-teal-500"></i> 借還狀態審核
       </button>
@@ -128,6 +128,9 @@
       </button>
       <button onclick="switchTab('tab-resources')" id="tabBtn-resources" class="tab-btn pb-3 px-1 text-base font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-700 flex items-center gap-2 transition">
         <i class="fa-solid fa-sliders text-teal-500"></i> 全校物資總量設定
+      </button>
+      <button onclick="switchTab('tab-messages')" id="tabBtn-messages" class="tab-btn pb-3 px-1 text-base font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-700 flex items-center gap-2 transition">
+        <i class="fa-regular fa-envelope text-teal-500" aria-hidden="true"></i> 老師留言 <span id="message-unread-count" class="message-count hidden"></span>
       </button>
     </div>
 
@@ -337,6 +340,30 @@
       </div>
     </section>
 
+    <section id="tab-messages" class="tab-content tech-card message-panel hidden" aria-labelledby="message-heading">
+      <div class="message-heading-row">
+        <div>
+          <h2 id="message-heading"><i class="fa-regular fa-envelope" aria-hidden="true"></i> 老師留言</h2>
+          <p class="message-hint">查看老師送出嘅留言。處理前可將留言標記為已讀。</p>
+        </div>
+        <div class="message-tools">
+          <label for="message-filter">顯示</label>
+          <select id="message-filter">
+            <option value="all">全部留言</option>
+            <option value="unread">未讀留言</option>
+            <option value="read">已讀留言</option>
+          </select>
+          <button type="button" class="message-button" data-message-refresh>重新整理</button>
+        </div>
+      </div>
+      <p class="message-result" data-message-status role="status"></p>
+      <ul class="message-list" data-message-list aria-label="老師留言列表"></ul>
+      <nav class="message-pager hidden" data-message-pager aria-label="留言頁數">
+        <button type="button" class="message-button" data-message-previous>上一頁</button>
+        <span data-message-page></span>
+        <button type="button" class="message-button" data-message-next>下一頁</button>
+      </nav>
+    </section>
   </main>
 
   <!-- 引入 Supabase JS SDK -->
@@ -352,5 +379,6 @@
   <script src="booking-feedback.js"></script>
   <script src="booking-enhancements.js"></script>
   <script src="safe-render.js"></script>
+  <script src="teacher-messages.js"></script>
 </body>
 </html>

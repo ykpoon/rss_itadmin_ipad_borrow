@@ -176,6 +176,7 @@ async function updateAuthUI(user) {
   if(currentUser?.id!==user?.id){teachersList=[];currentBookings=[];monthlyBookings=[];}
   currentUser = user;
   window.previewPersonalAuthChanged?.();
+  window.teacherMessages?.setViewer(user);
 
   if (user) {
     if (loginBtn) loginBtn.classList.add('hidden');
@@ -216,6 +217,7 @@ window.loginWithGoogle = async function() {
 };
 
 window.logout = async function() {
+  window.teacherMessages?.setViewer(null);
   await _supabase.auth.signOut();
   location.reload();
 };
@@ -545,6 +547,7 @@ window.switchFrontTab = function(sectionId) {
     activeBtn.classList.remove('border-transparent', 'text-slate-500');
   }
   if(sectionId==='personal-section') window.previewRefreshPersonal?.();
+  if(sectionId==='messages-section') window.teacherMessages?.open();
 };
 
 // ================= 6. 視覺化月曆邏輯 =================

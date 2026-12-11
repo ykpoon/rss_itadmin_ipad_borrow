@@ -46,7 +46,9 @@ async function verifyAdminAuth() {
   if (!_supabase) return;
 
   const { data: { session } } = await _supabase.auth.getSession();
-  currentAdminUser = session?.user || null;
+  const user = session?.user || null;
+  if (currentAdminUser?.id !== user?.id) window.teacherMessages?.setViewer(null);
+  currentAdminUser = user;
 
   const adminEmailDisplay = document.getElementById('adminEmailDisplay');
   const accessDeniedBlock = document.getElementById('accessDeniedBlock');
@@ -65,6 +67,8 @@ async function verifyAdminAuth() {
     }
   }
 
+  if (currentAdminUser?.id !== user?.id) return;
+  window.teacherMessages?.setViewer(isAdmin ? user : null);
   if (isAdmin) {
     if (adminEmailDisplay) adminEmailDisplay.textContent = currentAdminUser.email;
     if (accessDeniedBlock) accessDeniedBlock.classList.add('hidden');
@@ -94,6 +98,7 @@ async function loginWithGoogle() {
 }
 
 async function logout() {
+  window.teacherMessages?.setViewer(null);
   await _supabase.auth.signOut();
   location.reload();
 }
@@ -113,6 +118,7 @@ function switchTab(tabId) {
     activeBtn.classList.add('border-indigo-600', 'text-indigo-600', 'font-bold');
     activeBtn.classList.remove('border-transparent', 'text-slate-500');
   }
+  if (tabId === 'tab-messages') window.teacherMessages?.open();
 }
 
 // ================= 3. 借還審核控制 =================

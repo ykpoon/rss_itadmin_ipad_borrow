@@ -63,9 +63,12 @@
   const channel = { on() { return channel; }, subscribe() { return channel; } };
   const client = {
     from, channel: () => channel,
-    rpc: async name => name === 'ipad_can_view_future_bookings_v1'
-      ? { data: window.futureBookingTestAccess === true && user?.id === 'admin', error: null }
-      : { data: null, error: { message: 'Unexpected test RPC' } },
+    rpc(name, _args, options) {
+      const allowed = window.futureBookingTestAccess === true && user?.id === 'admin';
+      if (name === 'ipad_can_view_future_bookings_v1') return Promise.resolve({ data: allowed, error: null });
+      if (name === 'ipad_list_future_bookings_v1') return from('bookings').select('', options).gte('date', allowed ? '2027-01-01' : '9999-12-31');
+      return Promise.resolve({ data: null, error: { message: 'Unexpected test RPC' } });
+    },
     auth: {
       getSession: async () => ({ data: { session: session() }, error: null }),
       getUser: async () => ({ data: { user }, error: null }),

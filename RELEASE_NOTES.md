@@ -2,7 +2,7 @@
 
 獲指定管理員可在管理後台查閱 01/01/2027 起所有已登記的借用，並依日期範圍篩選。尚未開放的借用日期亦會顯示。預約窗口仍獨立按香港時間計算；老師可以在個人總表查閱已登記到自己帳戶的借用。
 
-套用 `database/future-booking-overview.sql`，再由資料庫管理員在 `ipad_date_rules.future_booking_viewers` 加入獲授權的管理員帳戶。未開放記錄的讀取權限由資料庫限制；提早預約、修改及取消的規則沒有放寬。
+套用 `database/future-booking-overview.sql`，再由資料庫管理員在 `ipad_date_rules.future_booking_viewers` 加入獲授權的管理員帳戶。總覽透過獨立的唯讀查詢驗證帳戶權限；不更改借用表的存取規則、預約、修改或取消流程。
 
 ---
 

@@ -62,7 +62,7 @@
     }
     hideRows('正在載入借用記錄…');
     try {
-      let query = window._supabase.from('bookings').select('id,date,lesson,teacher_name,class,subject,room,device_type,quantity,status', { count: 'exact' })
+      let query = window._supabase.rpc('ipad_list_future_bookings_v1', {}, { count: 'exact' })
         .gte('date', startDate).order('date').order('lesson').order('id');
       if (endDate) query = query.lte('date', endDate);
       const offset = targetPage * pageSize;

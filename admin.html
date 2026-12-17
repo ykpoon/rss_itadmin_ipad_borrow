@@ -132,6 +132,9 @@
       <button onclick="switchTab('tab-messages')" id="tabBtn-messages" class="tab-btn pb-3 px-1 text-base font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-700 flex items-center gap-2 transition">
         <i class="fa-regular fa-envelope text-teal-500" aria-hidden="true"></i> 老師留言 <span id="message-unread-count" class="message-count hidden"></span>
       </button>
+      <button type="button" onclick="switchTab('tab-future-bookings')" id="tabBtn-future-bookings" class="tab-btn hidden pb-3 px-1 text-base font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-700 flex items-center gap-2 transition">
+        <i class="fa-regular fa-calendar-days text-teal-500" aria-hidden="true"></i> 2027 年起借用總覽
+      </button>
     </div>
 
     <!-- ================= 頁籤 1：借還審核 ================= -->
@@ -364,6 +367,30 @@
         <button type="button" class="message-button" data-message-next>下一頁</button>
       </nav>
     </section>
+    <section id="tab-future-bookings" class="tab-content tech-card rounded-2xl p-5 space-y-4 hidden" aria-labelledby="future-bookings-heading">
+      <div>
+        <h2 id="future-bookings-heading" class="text-lg font-extrabold text-slate-800">2027 年起借用總覽</h2>
+        <p class="message-hint">查閱 01/01/2027 起所有已登記的借用，包括尚未開放給同事的日期。</p>
+      </div>
+      <form id="future-bookings-filter" class="future-bookings-filter">
+        <div><label for="future-bookings-from">開始日期</label><input type="date" id="future-bookings-from" min="2027-01-01" aria-label="開始日期（日/月/年）"></div>
+        <div><label for="future-bookings-to">結束日期</label><input type="date" id="future-bookings-to" min="2027-01-01" aria-label="結束日期（日/月/年）"></div>
+        <button type="submit" class="message-button message-primary">查閱</button>
+        <button id="future-bookings-all" type="button" class="message-button">全部日期</button>
+      </form>
+      <p id="future-bookings-status" class="message-result" role="status"></p>
+      <div id="future-bookings-scroll" class="future-bookings-scroll hidden" tabindex="0" role="region" aria-label="2027 年起借用清單">
+        <table class="future-bookings-table">
+          <thead><tr><th>日期</th><th>課節</th><th>老師</th><th>班別／科目</th><th>課室</th><th>設備</th><th>數量</th><th>借用狀態</th></tr></thead>
+          <tbody id="future-bookings-rows"></tbody>
+        </table>
+      </div>
+      <nav id="future-bookings-pager" class="message-pager hidden" aria-label="借用總覽頁數">
+        <button type="button" id="future-bookings-previous" class="message-button">上一頁</button>
+        <span id="future-bookings-page"></span>
+        <button type="button" id="future-bookings-next" class="message-button">下一頁</button>
+      </nav>
+    </section>
   </main>
 
   <!-- 引入 Supabase JS SDK -->
@@ -380,5 +407,6 @@
   <script src="booking-enhancements.js"></script>
   <script src="safe-render.js"></script>
   <script src="teacher-messages.js"></script>
+  <script src="future-bookings.js"></script>
 </body>
 </html>

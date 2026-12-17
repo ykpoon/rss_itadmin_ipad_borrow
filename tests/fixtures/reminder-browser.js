@@ -30,9 +30,9 @@
   window.reminderTestReads = 0;
   window.reminderTestInserts = [];
   function from(table) {
-    let filters = [], offset = 0, end = Infinity, dateFilter = '', inserted, updates;
+    let filters = [], offset = 0, end = Infinity, dateFilter = '', inserted, updates, wantCount = false;
     const q = {
-      select() { return q; }, order() { return q; },
+      select(_fields, options) { wantCount = options?.count === 'exact'; return q; }, order() { return q; },
       insert(rows) { inserted = rows; return q; },
       update(values) { updates = values; return q; },
       eq(k, v) { if(k === 'date') dateFilter = v; filters.push(b => b[k] === v); return q; },
@@ -45,7 +45,8 @@
         window.reminderTestReads++;
         if (inserted) { db[table].push(...structuredClone(inserted)); reminderTestInserts.push(structuredClone(inserted)); }
         if (updates) db[table].filter(b=>filters.every(f=>f(b))).forEach(b=>Object.assign(b,updates));
-        const result = { data: structuredClone(inserted || db[table].filter(b => filters.every(f => f(b))).slice(offset, end + 1)), error: null };
+        const matched = db[table]?.filter(b => filters.every(f => f(b))) || [];
+        const result = { data: structuredClone(inserted || matched.slice(offset, end + 1)), error: null, count: wantCount ? matched.length : null };
         if (table === 'bookings' && window.listTestFailBookings) result.error = { message: '測試載入失敗' };
         const delay = table === 'bookings' ? window.listTestDelayByDate?.[dateFilter] || 0 : 0;
         return (delay ? new Promise(done => setTimeout(() => done(result), delay)) : Promise.resolve(result)).then(resolve, reject);
@@ -62,6 +63,9 @@
   const channel = { on() { return channel; }, subscribe() { return channel; } };
   const client = {
     from, channel: () => channel,
+    rpc: async name => name === 'ipad_can_view_future_bookings_v1'
+      ? { data: window.futureBookingTestAccess === true && user?.id === 'admin', error: null }
+      : { data: null, error: { message: 'Unexpected test RPC' } },
     auth: {
       getSession: async () => ({ data: { session: session() }, error: null }),
       getUser: async () => ({ data: { user }, error: null }),

@@ -47,7 +47,10 @@ async function verifyAdminAuth() {
 
   const { data: { session } } = await _supabase.auth.getSession();
   const user = session?.user || null;
-  if (currentAdminUser?.id !== user?.id) window.teacherMessages?.setViewer(null);
+  if (currentAdminUser?.id !== user?.id) {
+    window.teacherMessages?.setViewer(null);
+    window.futureBookings?.setViewer(null);
+  }
   currentAdminUser = user;
 
   const adminEmailDisplay = document.getElementById('adminEmailDisplay');
@@ -69,6 +72,7 @@ async function verifyAdminAuth() {
 
   if (currentAdminUser?.id !== user?.id) return;
   window.teacherMessages?.setViewer(isAdmin ? user : null);
+  window.futureBookings?.setViewer(isAdmin ? user : null);
   if (isAdmin) {
     if (adminEmailDisplay) adminEmailDisplay.textContent = currentAdminUser.email;
     if (accessDeniedBlock) accessDeniedBlock.classList.add('hidden');
@@ -99,11 +103,13 @@ async function loginWithGoogle() {
 
 async function logout() {
   window.teacherMessages?.setViewer(null);
+  window.futureBookings?.setViewer(null);
   await _supabase.auth.signOut();
   location.reload();
 }
 
 function switchTab(tabId) {
+  if (tabId === 'tab-future-bookings' && !window.futureBookings?.isAllowed()) return;
   document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
   document.querySelectorAll('.tab-btn').forEach(el => {
     el.classList.remove('border-indigo-600', 'text-indigo-600', 'font-bold');
@@ -119,6 +125,7 @@ function switchTab(tabId) {
     activeBtn.classList.remove('border-transparent', 'text-slate-500');
   }
   if (tabId === 'tab-messages') window.teacherMessages?.open();
+  if (tabId === 'tab-future-bookings') window.futureBookings.open();
 }
 
 // ================= 3. 借還審核控制 =================

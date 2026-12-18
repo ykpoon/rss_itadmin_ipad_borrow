@@ -37,9 +37,7 @@ create or replace function ipad_date_rules.ensure_apl_loans()
 returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
   v_today date := ipad_date_rules.school_today();
-  -- Reserve school slots before the public 14-day window opens. The usual
-  -- public date limit is unchanged, including the remainder of December 2026.
-  v_through date := greatest(v_today+16,ipad_date_rules.last_booking_date());
+  v_through date;
   v_slot record;
   v_existing bigint;
   v_older_waiting bigint;
@@ -50,6 +48,11 @@ declare
   v_waiting_added integer := 0;
 begin
   perform pg_catalog.pg_advisory_xact_lock(80422026,3);
+
+  -- Prebook all remaining APL lessons on the confirmed school calendar. Each
+  -- rule still stops at its own calendar_through; the public window is separate.
+  select coalesce(max(r.calendar_through),v_today) into v_through
+  from ipad_date_rules.apl_loan_rules r where r.enabled;
 
   for v_slot in
     select d.booking_date,l.lesson,r.class,t.name as teacher_name,t.email
